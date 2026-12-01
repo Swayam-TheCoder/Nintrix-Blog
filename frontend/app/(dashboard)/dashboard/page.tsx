@@ -17,6 +17,8 @@ import {
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
   getMyRepositories,
+  getSharedRepositories,
+  SharedRepository,
   type Repository,
 } from "@/services/repository.service";
 
@@ -29,34 +31,29 @@ export default function DashboardPage() {
 
   const [blogCount, setBlogCount] = useState(0);
 
+  const [sharedRepositories, setSharedRepositories] = useState<
+    SharedRepository[]
+  >([]);
+
   const firstName = user?.user_metadata?.full_name?.split(" ")[0] || "Creator";
-
-  useEffect(() => {
-    const loadRepositories = async () => {
-      try {
-        const result = await getMyRepositories();
-
-        setRepositories(result.repositories || []);
-      } catch (error) {
-        console.error("Failed to load repositories:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadRepositories();
-  }, []);
 
   useEffect(() => {
     const loadDashboard = async () => {
       try {
-        const result = await getMyRepositories();
+        const [ownedResult, sharedResult] = await Promise.all([
+          getMyRepositories(),
+          getSharedRepositories(),
+        ]);
 
-        setRepositories(result.repositories);
+        const owned = ownedResult.repositories || [];
+        const shared = sharedResult || [];
+
+        setRepositories(owned);
+        setSharedRepositories(shared);
 
         let totalBlogs = 0;
 
-        for (const repository of repositories || []) {
+        for (const repository of owned) {
           const blogs = await getRepositoryBlogs(repository.id);
           totalBlogs += blogs.length;
         }
@@ -175,6 +172,67 @@ export default function DashboardPage() {
             <div className="grid gap-4 md:grid-cols-2">
               {repositories.slice(0, 4).map((repository) => (
                 <RepositoryCard key={repository.id} repository={repository} />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Shared Repositories */}
+        <section>
+          <div className="mb-4">
+            <h2 className="font-semibold">Shared With Me</h2>
+
+            <p className="mt-1 text-sm text-white/40">
+              Repositories where you collaborate with others
+            </p>
+          </div>
+
+          {loading ? (
+            <div className="rounded-2xl border border-white/10 p-10 text-center text-sm text-white/40">
+              Loading shared repositories...
+            </div>
+          ) : sharedRepositories.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/10 p-8 text-center">
+              <Users className="mx-auto text-white/40" size={24} />
+
+              <h3 className="mt-3 font-medium">No shared repositories</h3>
+
+              <p className="mt-1 text-sm text-white/40">
+                Repositories shared with you will appear here.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {sharedRepositories.map((repository) => (
+                <Link
+                  key={repository.id}
+                  href={`/repositories/${repository.id}`}
+                  className="group rounded-2xl border border-white/10 bg-white/[0.02] p-5 transition hover:border-white/20 hover:bg-white/[0.04]"
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-300">
+                      <FolderGit2 size={19} />
+                    </div>
+
+                    <span className="rounded-full border border-blue-400/20 bg-blue-400/10 px-2.5 py-1 text-[11px] text-blue-300">
+                      {repository.role}
+                    </span>
+                  </div>
+
+                  <h3 className="mt-5 font-medium group-hover:text-white">
+                    {repository.name}
+                  </h3>
+
+                  <p className="mt-1 text-xs text-white/35">
+                    {repository.slug}
+                  </p>
+
+                  {repository.description && (
+                    <p className="mt-3 line-clamp-2 text-sm leading-5 text-white/40">
+                      {repository.description}
+                    </p>
+                  )}
+                </Link>
               ))}
             </div>
           )}

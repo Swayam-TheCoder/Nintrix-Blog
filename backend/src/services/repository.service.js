@@ -81,6 +81,50 @@ export const getMyRepositories = async (
   };
 };
 
+
+export const getSharedRepositories = async (userId) => {
+  // Find repositories where the user is a member
+  const { data: memberships, error: memberError } = await supabaseAdmin
+    .from("repository_members")
+    .select("repository_id, role")
+    .eq("user_id", userId)
+    .neq("role", "OWNER");
+
+  if (memberError) {
+    throw new Error(memberError.message);
+  }
+
+  if (!memberships || memberships.length === 0) {
+    return [];
+  }
+
+  const repositoryIds = memberships.map(
+    (membership) => membership.repository_id
+  );
+
+  // Fetch the actual repositories
+  const { data: repositories, error: repositoryError } =
+    await supabaseAdmin
+      .from("repositories")
+      .select("*")
+      .in("id", repositoryIds)
+      .neq("owner_id", userId)
+      .order("created_at", { ascending: false });
+
+  if (repositoryError) {
+    throw new Error(repositoryError.message);
+  }
+
+  // Attach the user's role to each repository
+  return repositories.map((repository) => ({
+    ...repository,
+    role: memberships.find(
+      (membership) => membership.repository_id === repository.id
+    )?.role,
+  }));
+};
+
+
 export const getRepositoryById = async (repositoryId, userId) => {
   const { data: repository, error } = await supabaseAdmin
     .from("repositories")
@@ -187,3 +231,4 @@ export const deleteRepository = async (
     throw new Error(error.message);
   }
 };
+

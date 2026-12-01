@@ -4,6 +4,7 @@ import {
   getRepositoryById,
   updateRepository,
   deleteRepository,
+  getSharedRepositories,
 } from "../services/repository.service.js";
 
 import {
@@ -115,6 +116,24 @@ export const remove = async (req, res) => {
     console.error("Delete repository error:", error);
 
     return res.status(400).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const getShared = async (req, res) => {
+  try {
+    const repositories = await getSharedRepositories(req.user.id);
+
+    return res.status(200).json({
+      success: true,
+      repositories,
+    });
+  } catch (error) {
+    console.error("Get shared repositories error:", error);
+
+    return res.status(500).json({
       success: false,
       message: error.message,
     });

@@ -99,3 +99,37 @@ export const getRepositoryMembers = async (
 
   return response.data;
 };
+
+export const updateRepositoryMemberRole = async (
+  repositoryId: string,
+  memberId: string,
+  role: "EDITOR" | "VIEWER"
+) => {
+  const response = await api.patch(
+    `/repositories/${repositoryId}/members/${memberId}`,
+    { role }
+  );
+
+  return response.data.member;
+};
+
+export const removeRepositoryMember = async (
+  repositoryId: string,
+  memberId: string
+) => {
+  const response = await api.delete(
+    `/repositories/${repositoryId}/members/${memberId}`
+  );
+
+  return response.data;
+};
+
+export interface SharedRepository extends Repository {
+  role: "EDITOR" | "VIEWER";
+}
+
+export const getSharedRepositories = async (): Promise<SharedRepository[]> => {
+  const response = await api.get("/repositories/shared");
+  return response.data.repositories;
+};
+

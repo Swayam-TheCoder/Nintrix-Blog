@@ -1,9 +1,12 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import {
   getRepositoryMembers,
+  updateRepositoryMemberRole,
+  removeRepositoryMember,
   type RepositoryMember,
 } from "@/services/repository.service";
 import {
@@ -17,7 +20,7 @@ import {
   UserCircle,
   Search,
   UserPlus,
-  CheckCircle2,
+  Trash2,
 } from "lucide-react";
 
 export default function RepositoryMembersPage() {
@@ -28,7 +31,6 @@ export default function RepositoryMembersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // Invitation states
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchUser[]>([]);
   const [selectedUser, setSelectedUser] = useState<SearchUser | null>(null);
@@ -37,28 +39,33 @@ export default function RepositoryMembersPage() {
   const [sending, setSending] = useState(false);
   const [inviteMessage, setInviteMessage] = useState("");
 
+  const [processingMemberId, setProcessingMemberId] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState("");
+
+  const fetchMembers = async () => {
+    try {
+      const response = await getRepositoryMembers(repositoryId);
+      setMembers(response.members);
+    } catch (err) {
+      console.error("Failed to fetch members:", err);
+      setError("Unable to load repository members.");
+    }
+  };
+
   useEffect(() => {
-    const fetchMembers = async () => {
+    const load = async () => {
       try {
         setLoading(true);
-        setError("");
-
-        const response = await getRepositoryMembers(repositoryId);
-        setMembers(response.members);
-      } catch (err) {
-        console.error("Failed to fetch members:", err);
-        setError("Unable to load repository members.");
+        await fetchMembers();
       } finally {
         setLoading(false);
       }
     };
 
-    if (repositoryId) {
-      fetchMembers();
-    }
+    if (repositoryId) load();
   }, [repositoryId]);
 
-  // Search registered users
+  // Search users
   useEffect(() => {
     if (query.trim().length < 2 || selectedUser) {
       setSearchResults([]);
@@ -68,16 +75,14 @@ export default function RepositoryMembersPage() {
     const timer = setTimeout(async () => {
       try {
         setSearching(true);
-
         const results = await searchUsers(query.trim());
 
-        // Don't show users who are already repository members
-        const existingMemberIds = new Set(
-          members.map((member) => member.user_id),
+        const existingIds = new Set(
+          members.map((member) => member.user_id)
         );
 
         setSearchResults(
-          results.filter((user) => !existingMemberIds.has(user.id)),
+          results.filter((user) => !existingIds.has(user.id))
         );
       } catch (err) {
         console.error("User search failed:", err);
@@ -97,21 +102,90 @@ export default function RepositoryMembersPage() {
       setSending(true);
       setInviteMessage("");
 
-      await inviteRepositoryMember(repositoryId, selectedUser.id, role);
+      await inviteRepositoryMember(
+        repositoryId,
+        selectedUser.id,
+        role
+      );
 
       setInviteMessage(`Invitation sent to @${selectedUser.username}.`);
-
       setSelectedUser(null);
       setQuery("");
       setSearchResults([]);
     } catch (err: any) {
-      console.error("Invitation failed:", err);
-
       setInviteMessage(
-        err.response?.data?.message || "Failed to send invitation.",
+        err.response?.data?.message || "Failed to send invitation."
       );
     } finally {
       setSending(false);
+    }
+  };
+
+  // Change member role
+  const handleRoleChange = async (
+    member: RepositoryMember,
+    newRole: "EDITOR" | "VIEWER"
+  ) => {
+    if (member.role === newRole) return;
+
+    try {
+      setProcessingMemberId(member.id);
+      setActionMessage("");
+
+      await updateRepositoryMemberRole(
+        repositoryId,
+        member.id,
+        newRole
+      );
+
+      setMembers((current) =>
+        current.map((item) =>
+          item.id === member.id
+            ? { ...item, role: newRole }
+            : item
+        )
+      );
+
+      setActionMessage("Member role updated successfully.");
+    } catch (err: any) {
+      setActionMessage(
+        err.response?.data?.message || "Failed to update member role."
+      );
+    } finally {
+      setProcessingMemberId(null);
+    }
+  };
+
+  // Remove member
+  const handleRemoveMember = async (member: RepositoryMember) => {
+    const name =
+      member.profile?.display_name ||
+      member.profile?.username ||
+      "this member";
+
+    const confirmed = window.confirm(
+      `Are you sure you want to remove ${name} from this repository?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setProcessingMemberId(member.id);
+      setActionMessage("");
+
+      await removeRepositoryMember(repositoryId, member.id);
+
+      setMembers((current) =>
+        current.filter((item) => item.id !== member.id)
+      );
+
+      setActionMessage(`${name} was removed from the repository.`);
+    } catch (err: any) {
+      setActionMessage(
+        err.response?.data?.message || "Failed to remove member."
+      );
+    } finally {
+      setProcessingMemberId(null);
     }
   };
 
@@ -129,6 +203,7 @@ export default function RepositoryMembersPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-6">
+
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -140,28 +215,27 @@ export default function RepositoryMembersPage() {
 
         <div className="flex items-center gap-2 rounded-lg border px-3 py-2">
           <Users className="h-4 w-4" />
-          <span className="text-sm font-medium">{members.length} Members</span>
+          <span className="text-sm font-medium">
+            {members.length} Members
+          </span>
         </div>
       </div>
 
       {/* Invite Member */}
-      <div className="rounded-xl border border-white/10 bg-white/[0.02] p-6 space-y-5">
+      <div className="space-y-5 rounded-xl border p-6">
         <div>
           <div className="flex items-center gap-2">
             <UserPlus className="h-5 w-5" />
             <h2 className="font-semibold">Invite a member</h2>
           </div>
-
           <p className="mt-2 text-sm text-muted-foreground">
-            Search for a registered NintrixBlog user by username.
+            Search for a registered user by username.
           </p>
         </div>
 
-        {/* Search */}
         <div className="space-y-3">
-          <div className="flex items-center gap-2 rounded-xl border border-white/10 px-4">
+          <div className="flex items-center gap-2 rounded-xl border px-4">
             <Search className="h-4 w-4 text-muted-foreground" />
-
             <input
               value={query}
               onChange={(e) => {
@@ -173,13 +247,11 @@ export default function RepositoryMembersPage() {
               className="h-12 w-full bg-transparent text-sm outline-none"
               disabled={sending}
             />
-
             {searching && <Loader2 className="h-4 w-4 animate-spin" />}
           </div>
 
-          {/* Search Results - Normal document flow */}
           {searchResults.length > 0 && !selectedUser && (
-            <div className="max-h-56 overflow-y-auto rounded-xl border border-white/10 divide-y divide-white/10">
+            <div className="max-h-56 divide-y overflow-y-auto rounded-xl border">
               {searchResults.map((user) => (
                 <button
                   key={user.id}
@@ -189,7 +261,7 @@ export default function RepositoryMembersPage() {
                     setQuery(user.username);
                     setSearchResults([]);
                   }}
-                  className="flex w-full items-center gap-3 p-3 text-left transition hover:bg-white/5"
+                  className="flex w-full items-center gap-3 p-3 text-left hover:bg-muted"
                 >
                   {user.avatar_url ? (
                     <img
@@ -201,7 +273,7 @@ export default function RepositoryMembersPage() {
                     <UserCircle className="h-10 w-10 text-muted-foreground" />
                   )}
 
-                  <div className="min-w-0">
+                  <div>
                     <p className="text-sm font-medium">
                       {user.display_name || user.username}
                     </p>
@@ -213,31 +285,12 @@ export default function RepositoryMembersPage() {
               ))}
             </div>
           )}
-
-          {query.trim().length >= 2 &&
-            !searching &&
-            searchResults.length === 0 &&
-            !selectedUser && (
-              <p className="text-xs text-muted-foreground">
-                No matching users found.
-              </p>
-            )}
         </div>
 
-        {/* Selected User */}
         {selectedUser && (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-4">
+          <div className="flex items-center justify-between rounded-xl border p-3">
             <div className="flex items-center gap-3">
-              {selectedUser.avatar_url ? (
-                <img
-                  src={selectedUser.avatar_url}
-                  alt=""
-                  className="h-10 w-10 rounded-full object-cover"
-                />
-              ) : (
-                <UserCircle className="h-10 w-10 text-muted-foreground" />
-              )}
-
+              <UserCircle className="h-9 w-9 text-muted-foreground" />
               <div>
                 <p className="text-sm font-medium">
                   {selectedUser.display_name || selectedUser.username}
@@ -249,46 +302,35 @@ export default function RepositoryMembersPage() {
             </div>
 
             <button
-              type="button"
               onClick={() => {
                 setSelectedUser(null);
                 setQuery("");
               }}
-              className="text-xs text-muted-foreground hover:text-white"
+              className="text-xs text-muted-foreground"
             >
               Remove
             </button>
           </div>
         )}
 
-        {/* Role and Invite */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="flex-1 space-y-2">
-            <label className="text-xs font-medium text-muted-foreground">
-              Repository role
-            </label>
-
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as "EDITOR" | "VIEWER")}
-              className="h-11 w-full rounded-xl border border-white/10 bg-background px-3 text-sm"
-            >
-              <option value="EDITOR">Editor — Can edit blogs</option>
-              <option value="VIEWER">Viewer — Read only</option>
-            </select>
-          </div>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <select
+            value={role}
+            onChange={(e) =>
+              setRole(e.target.value as "EDITOR" | "VIEWER")
+            }
+            className="h-11 flex-1 rounded-xl border bg-background px-3 text-sm"
+          >
+            <option value="EDITOR">Editor</option>
+            <option value="VIEWER">Viewer</option>
+          </select>
 
           <button
-            type="button"
             onClick={handleInvite}
             disabled={!selectedUser || sending}
-            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-white px-5 text-sm font-medium text-black transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm text-primary-foreground disabled:opacity-40"
           >
-            {sending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <UserPlus className="h-4 w-4" />
-            )}
+            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
             Send invitation
           </button>
         </div>
@@ -298,11 +340,19 @@ export default function RepositoryMembersPage() {
         )}
       </div>
 
-      {/* Members List */}
+      {/* Member List */}
       <div className="overflow-hidden rounded-xl border">
         <div className="border-b px-5 py-3">
-          <h2 className="text-sm font-medium">Members ({members.length})</h2>
+          <h2 className="text-sm font-medium">
+            Members ({members.length})
+          </h2>
         </div>
+
+        {actionMessage && (
+          <p className="border-b px-5 py-3 text-sm text-muted-foreground">
+            {actionMessage}
+          </p>
+        )}
 
         {members.length === 0 ? (
           <div className="p-10 text-center">
@@ -311,42 +361,81 @@ export default function RepositoryMembersPage() {
           </div>
         ) : (
           <div className="divide-y">
-            {members.map((member) => (
-              <div
-                key={member.id}
-                className="flex items-center justify-between gap-4 px-5 py-4"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  {member.profile?.avatar_url ? (
-                    <img
-                      src={member.profile.avatar_url}
-                      alt=""
-                      className="h-10 w-10 rounded-full object-cover"
-                    />
-                  ) : (
-                    <UserCircle className="h-10 w-10 text-muted-foreground" />
-                  )}
+            {members.map((member) => {
+              const busy = processingMemberId === member.id;
+              const isOwner = member.role === "OWNER";
 
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">
-                      {member.profile?.display_name ||
-                        member.profile?.username ||
-                        "Unknown user"}
-                    </p>
+              return (
+                <div
+                  key={member.id}
+                  className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    {member.profile?.avatar_url ? (
+                      <img
+                        src={member.profile.avatar_url}
+                        alt=""
+                        className="h-10 w-10 rounded-full object-cover"
+                      />
+                    ) : (
+                      <UserCircle className="h-10 w-10 text-muted-foreground" />
+                    )}
 
-                    <p className="truncate text-xs text-muted-foreground">
-                      {member.profile?.username
-                        ? `@${member.profile.username}`
-                        : member.user_id}
-                    </p>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">
+                        {member.profile?.display_name ||
+                          member.profile?.username ||
+                          "Unknown user"}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {member.profile?.username
+                          ? `@${member.profile.username}`
+                          : member.user_id}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {isOwner ? (
+                      <span className="rounded-full border px-3 py-1 text-xs font-medium">
+                        OWNER
+                      </span>
+                    ) : (
+                      <>
+                        <select
+                          value={member.role}
+                          disabled={busy}
+                          onChange={(e) =>
+                            handleRoleChange(
+                              member,
+                              e.target.value as "EDITOR" | "VIEWER"
+                            )
+                          }
+                          className="h-9 rounded-lg border bg-background px-2 text-xs"
+                        >
+                          <option value="EDITOR">EDITOR</option>
+                          <option value="VIEWER">VIEWER</option>
+                        </select>
+
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleRemoveMember(member)}
+                          title="Remove member"
+                          className="flex h-9 w-9 items-center justify-center rounded-lg border text-muted-foreground transition hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-500 disabled:opacity-40"
+                        >
+                          {busy ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-4 w-4" />
+                          )}
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
-
-                <span className="shrink-0 rounded-full border px-3 py-1 text-xs font-medium">
-                  {member.role}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
