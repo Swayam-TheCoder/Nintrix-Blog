@@ -13,6 +13,7 @@ import {
 import { requireAuth } from "../middleware/auth.middleware.js";
 
 import {
+  requireRepositoryAccess,
   requireRepositoryMember,
   requireRepositoryRole
 } from "../middleware/repository.middleware.js";
@@ -27,17 +28,19 @@ router.post(
   create
 );
 
+// Get all blogs
 router.get(
   "/:repositoryId/blogs",
   requireAuth,
-  requireRepositoryMember,
+  requireRepositoryAccess,
   getAll
 );
 
+// Get one blog
 router.get(
   "/:repositoryId/blogs/:blogId",
   requireAuth,
-  requireRepositoryMember,
+  requireRepositoryAccess,
   getOne
 );
 
