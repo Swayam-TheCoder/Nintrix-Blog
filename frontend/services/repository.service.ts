@@ -70,3 +70,32 @@ export const deleteRepository = async (repositoryId: string) => {
 
   return response.data;
 };
+
+
+export interface RepositoryMember {
+  id: string;
+  repository_id: string;
+  user_id: string;
+  role: "OWNER" | "EDITOR" | "VIEWER";
+  created_at: string;
+  profile: {
+    id: string;
+    username: string;
+    display_name: string | null;
+    avatar_url: string | null;
+  } | null;
+}
+
+export const getRepositoryMembers = async (
+  repositoryId: string
+): Promise<{
+  success: boolean;
+  count: number;
+  members: RepositoryMember[];
+}> => {
+  const response = await api.get(
+    `/repositories/${repositoryId}/members`
+  );
+
+  return response.data;
+};
