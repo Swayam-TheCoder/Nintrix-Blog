@@ -17,7 +17,11 @@ import {
   respondToInvitation,
 } from "../controllers/repository-invitation.controller.js";
 
-import { requireRepositoryMember } from "../middleware/repository.middleware.js";
+import {
+  requireRepositoryMember,
+  requireRepositoryAccess,
+  requireRepositoryRole,
+} from "../middleware/repository.middleware.js";
 
 import { requireAuth } from "../middleware/auth.middleware.js";
 
@@ -35,9 +39,21 @@ router.get("/shared", requireAuth, getShared);
 // Dynamic repository route
 router.get("/:repositoryId", requireAuth, getOne);
 
-router.patch("/:repositoryId", requireAuth, update);
+router.patch(
+  "/:repositoryId",
+  requireAuth,
+  requireRepositoryAccess,
+  requireRepositoryRole("OWNER"),
+  update
+);
 
-router.delete("/:repositoryId", requireAuth, remove);
+router.delete(
+  "/:repositoryId",
+  requireAuth,
+  requireRepositoryAccess,
+  requireRepositoryRole("OWNER"),
+  remove
+);
 
 router.get(
   "/:repositoryId/members",

@@ -18,25 +18,25 @@ export const getBlogVersions = async (
   }
 
   const { data, error } = await supabaseAdmin
-    .from("blog_versions")
-    .select(`
-      id,
-      blog_id,
-      created_by,
-      version_number,
-      title,
-      content,
-      created_at,
-      profiles (
-        username,
-        display_name,
-        avatar_url
-      )
-    `)
-    .eq("blog_id", blogId)
-    .order("version_number", {
-      ascending: false
-    });
+  .from("blog_versions")
+  .select(`
+    id,
+    blog_id,
+    created_by,
+    version_number,
+    title,
+    content,
+    created_at,
+    profiles:profiles!blog_versions_created_by_fkey (
+      username,
+      display_name,
+      avatar_url
+    )
+  `)
+  .eq("blog_id", blogId)
+  .order("version_number", {
+    ascending: false,
+  });
 
   if (error) {
     throw new Error(error.message);

@@ -262,6 +262,7 @@ export default function RepositoryPage() {
               </p>
             </div>
 
+            {canCreateBlog && (
             <Link
               href={`/repositories/${repository.id}/blogs/new`}
               className="flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-medium text-black transition hover:bg-white/90"
@@ -269,6 +270,7 @@ export default function RepositoryPage() {
               <Plus size={17} />
               New Blog
             </Link>
+            )}
           </div>
 
           {blogsLoading ? (
@@ -291,6 +293,7 @@ export default function RepositoryPage() {
                 content.
               </p>
 
+              {canCreateBlog && (
               <Link
                 href={`/repositories/${repository.id}/blogs/new`}
                 className="mt-5 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm transition hover:bg-white/10"
@@ -298,6 +301,7 @@ export default function RepositoryPage() {
                 <Plus size={16} />
                 Create your first blog
               </Link>
+              )}
             </div>
           ) : (
             <div className="grid gap-4">
