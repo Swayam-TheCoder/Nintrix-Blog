@@ -17,10 +17,22 @@ import {
   Users,
 } from "lucide-react";
 
-import { getRepository, type Repository } from "@/services/repository.service";
+import { useAuth } from "@/components/auth/AuthProvider";
+
+import {
+  getRepository,
+  getRepositoryMembers,
+  type Repository,
+  type RepositoryMember,
+} from "@/services/repository.service";
 
 export default function RepositoryPage() {
   const params = useParams();
+
+  const { user, loading: authLoading } = useAuth();
+
+  const [members, setMembers] = useState<RepositoryMember[]>([]);
+  const [membersLoading, setMembersLoading] = useState(true);
 
   const repositoryId = params.repositoryId as string;
 
@@ -32,6 +44,15 @@ export default function RepositoryPage() {
 
   const [blogs, setBlogs] = useState<Blog[]>([]);
   const [blogsLoading, setBlogsLoading] = useState(true);
+
+  const currentMember = members.find((member) => member.user_id === user?.id);
+
+  const userRole = currentMember?.role ?? "PUBLIC";
+
+  const isOwner = userRole === "OWNER";
+  const isMember = Boolean(currentMember);
+
+  const canCreateBlog = userRole === "OWNER" || userRole === "EDITOR";
 
   useEffect(() => {
     const loadRepository = async () => {
@@ -58,6 +79,27 @@ export default function RepositoryPage() {
       loadRepository();
     }
   }, [repositoryId]);
+
+  useEffect(() => {
+    if (!repositoryId || authLoading) return;
+
+    const loadMembers = async () => {
+      try {
+        setMembersLoading(true);
+
+        const response = await getRepositoryMembers(repositoryId);
+
+        setMembers(response.members || []);
+      } catch (error) {
+        console.error("Failed to load repository members:", error);
+        setMembers([]);
+      } finally {
+        setMembersLoading(false);
+      }
+    };
+
+    loadMembers();
+  }, [repositoryId, user?.id, authLoading]);
 
   if (loading) {
     return (
@@ -146,14 +188,17 @@ export default function RepositoryPage() {
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              <Link
-                href={`/repositories/${repository.id}/members`}
-                className="flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-white/60 transition hover:bg-white/5 hover:text-white"
-              >
-                <Users size={16} />
-                Members
-              </Link>
+              {isMember && (
+                <Link
+                  href={`/repositories/${repository.id}/members`}
+                  className="flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-white/60 transition hover:bg-white/5 hover:text-white"
+                >
+                  <Users size={16} />
+                  Members
+                </Link>
+              )}
 
+              {isOwner && (
               <Link
                 href={`/repositories/${repository.id}/settings`}
                 className="flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-white/60 transition hover:bg-white/5 hover:text-white"
@@ -161,6 +206,7 @@ export default function RepositoryPage() {
                 <Settings size={16} />
                 Settings
               </Link>
+              )}
             </div>
           </div>
         </div>
@@ -171,12 +217,14 @@ export default function RepositoryPage() {
             Overview
           </button>
 
+          {isMember && (
           <Link
             href={`/repositories/${repository.id}/members`}
             className="border-b-2 border-transparent px-1 pb-3 text-sm text-white/40 transition hover:text-white"
           >
             Members
           </Link>
+          )}
         </div>
       </header>
 
