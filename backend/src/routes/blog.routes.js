@@ -18,8 +18,24 @@ import {
   requireRepositoryMember,
   requireRepositoryRole
 } from "../middleware/repository.middleware.js";
+import { getArchived, restore } from "../controllers/blog.controller.js";
 
 const router = Router();
+
+
+// Get archived blogs
+router.get(
+  "/archived",
+  requireAuth,
+  getArchived
+);
+
+// Restore archived blog
+router.patch(
+  "/archived/:blogId/restore",
+  requireAuth,
+  restore
+);
 
 router.post(
   "/:repositoryId/blogs",

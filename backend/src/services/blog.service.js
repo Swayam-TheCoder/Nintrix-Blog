@@ -282,3 +282,94 @@ export const archiveBlog = async ({
 
   return data;
 };
+
+
+export const getArchivedBlogs = async (userId) => {
+  // Get repositories owned by this user
+  const { data: repositories, error: repoError } =
+    await supabaseAdmin
+      .from("repositories")
+      .select("id, name")
+      .eq("owner_id", userId);
+
+  if (repoError) {
+    throw new Error(repoError.message);
+  }
+
+  const repositoryIds = repositories.map((repo) => repo.id);
+
+  if (repositoryIds.length === 0) {
+    return [];
+  }
+
+  // Get archived blogs from those repositories
+  const { data, error } = await supabaseAdmin
+    .from("blogs")
+    .select("*")
+    .in("repository_id", repositoryIds)
+    .eq("status", "ARCHIVED")
+    .order("updated_at", { ascending: false });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data.map((blog) => ({
+    ...blog,
+    repository_name:
+      repositories.find((repo) => repo.id === blog.repository_id)?.name
+  }));
+};
+
+export const restoreBlog = async ({
+  blogId,
+  userId
+}) => {
+  // Find the blog and its repository
+  const { data: blog, error: findError } =
+    await supabaseAdmin
+      .from("blogs")
+      .select("id, repository_id, status")
+      .eq("id", blogId)
+      .single();
+
+  if (findError || !blog) {
+    throw new Error("Blog not found");
+  }
+
+  // Verify repository ownership
+  const { data: repository, error: repoError } =
+    await supabaseAdmin
+      .from("repositories")
+      .select("owner_id")
+      .eq("id", blog.repository_id)
+      .single();
+
+  if (repoError || !repository) {
+    throw new Error("Repository not found");
+  }
+
+  if (repository.owner_id !== userId) {
+    throw new Error("Only the repository owner can restore this blog");
+  }
+
+  if (blog.status !== "ARCHIVED") {
+    throw new Error("Blog is not archived");
+  }
+
+  const { data, error } = await supabaseAdmin
+    .from("blogs")
+    .update({
+      status: "DRAFT",
+      updated_at: new Date().toISOString()
+    })
+    .eq("id", blogId)
+    .select()
+    .single();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data;
+};

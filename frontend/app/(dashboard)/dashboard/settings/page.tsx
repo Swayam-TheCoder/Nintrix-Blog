@@ -33,6 +33,7 @@ import {
   restoreRepository,
   type Repository,
 } from "@/services/repository.service";
+import { getArchivedBlogs, restoreBlog } from "@/services/blog.service";
 
 const sections = [
   {
@@ -60,10 +61,12 @@ const sections = [
       { id: "blogs", label: "Blog preferences", icon: BookOpen },
     ],
   },
+
   {
-    title: "Repositories",
+    title: "Archived",
     items: [
       { id: "archived", label: "Archived repositories", icon: GitBranch },
+      { id: "archived-blogs", label: "Archived Blogs", icon: Archive }
     ],
   },
   {
@@ -74,6 +77,16 @@ const sections = [
     ],
   },
 ];
+
+interface ArchivedBlog {
+  id: string;
+  repository_id: string;
+  repository_name: string;
+  title: string;
+  excerpt: string | null;
+  status: string;
+  updated_at: string;
+}
 
 export default function SettingsPage() {
   const { user } = useAuth();
@@ -88,6 +101,11 @@ export default function SettingsPage() {
   const [archivedLoading, setArchivedLoading] = useState(false);
   const [archivedError, setArchivedError] = useState("");
   const [restoringId, setRestoringId] = useState<string | null>(null);
+
+  const [archivedBlogs, setArchivedBlogs] = useState<ArchivedBlog[]>([]);
+  const [archivedBlogsLoading, setArchivedBlogsLoading] = useState(false);
+  const [archivedBlogsError, setArchivedBlogsError] = useState("");
+  const [restoringBlogId, setRestoringBlogId] = useState<string | null>(null);
 
   const [profile, setProfile] = useState({
     name: "",
@@ -128,6 +146,27 @@ export default function SettingsPage() {
     };
 
     fetchArchivedRepositories();
+  }, [activeSection, user]);
+
+  useEffect(() => {
+    if (activeSection !== "archived-blogs" || !user) return;
+
+    const fetchArchivedBlogs = async () => {
+      try {
+        setArchivedBlogsLoading(true);
+        setArchivedBlogsError("");
+
+        const blogs = await getArchivedBlogs();
+        setArchivedBlogs(blogs);
+      } catch (error) {
+        console.error("Failed to fetch archived blogs:", error);
+        setArchivedBlogsError("Failed to load archived blogs.");
+      } finally {
+        setArchivedBlogsLoading(false);
+      }
+    };
+
+    fetchArchivedBlogs();
   }, [activeSection, user]);
 
   const handleProfileSave = async () => {
@@ -178,6 +217,29 @@ export default function SettingsPage() {
       setArchivedError("Failed to restore repository. Please try again.");
     } finally {
       setRestoringId(null);
+    }
+  };
+
+  const handleRestoreBlog = async (blogId: string) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to restore this blog?",
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setRestoringBlogId(blogId);
+
+      await restoreBlog(blogId);
+
+      setArchivedBlogs((previous) =>
+        previous.filter((blog) => blog.id !== blogId),
+      );
+    } catch (error) {
+      console.error("Restore blog error:", error);
+      setArchivedBlogsError("Failed to restore blog. Please try again.");
+    } finally {
+      setRestoringBlogId(null);
     }
   };
 
@@ -484,6 +546,74 @@ export default function SettingsPage() {
               </SettingsCard>
             )}
 
+            {activeSection === "archived-blogs" && (
+              <SettingsCard
+                title="Archived Blogs"
+                description="View and restore blogs you've archived."
+              >
+                {archivedBlogsLoading ? (
+                  <div className="flex items-center justify-center py-10">
+                    <Loader2 className="h-5 w-5 animate-spin text-purple-500" />
+                    <span className="ml-2 text-sm text-muted-foreground">
+                      Loading archived blogs...
+                    </span>
+                  </div>
+                ) : archivedBlogsError ? (
+                  <p className="py-6 text-sm text-red-500">
+                    {archivedBlogsError}
+                  </p>
+                ) : archivedBlogs.length === 0 ? (
+                  <div className="py-10 text-center">
+                    <Archive className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
+                    <p className="font-medium">No archived blogs</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Blogs you archive will appear here.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {archivedBlogs.map((blog) => (
+                      <div
+                        key={blog.id}
+                        className="flex flex-col gap-4 rounded-xl border border-black/10 bg-black/[0.02] p-4 dark:border-white/10 dark:bg-white/[0.03] sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0">
+                          <h3 className="font-medium">{blog.title}</h3>
+
+                          {blog.excerpt && (
+                            <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
+                              {blog.excerpt}
+                            </p>
+                          )}
+
+                          <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
+                            <span>{blog.repository_name}</span>
+                            <span>
+                              Archived:{" "}
+                              {new Date(blog.updated_at).toLocaleDateString()}
+                            </span>
+                          </div>
+                        </div>
+
+                        <button
+                          onClick={() => handleRestoreBlog(blog.id)}
+                          disabled={restoringBlogId === blog.id}
+                          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {restoringBlogId === blog.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <RotateCcw className="h-4 w-4" />
+                          )}
+                          Restore
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </SettingsCard>
+            )}
+
             {/* Emails */}
             {activeSection === "emails" && (
               <SettingsCard title="Email addresses">
@@ -708,7 +838,9 @@ export default function SettingsPage() {
                               <span>{repository.visibility}</span>
                               <span>
                                 Archived on{" "}
-                                {new Date(repository.archived_at).toLocaleDateString()}
+                                {new Date(
+                                  repository.archived_at,
+                                ).toLocaleDateString()}
                               </span>
                             </div>
                           </div>

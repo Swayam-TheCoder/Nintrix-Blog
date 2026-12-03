@@ -76,6 +76,7 @@ app.use("/api/repositories", repositoryRoutes);
 app.use("/api/repositories", memberRoutes);
 app.use("/api/repositories", blogRoutes);
 app.use("/api/repositories", blogVersionRoutes);
+app.use("/api/blogs", blogRoutes);
 app.use("/api/public", publicBlogRoutes);
 app.use("/api", invitationRoutes);
 app.use("/api/users", userRoutes);

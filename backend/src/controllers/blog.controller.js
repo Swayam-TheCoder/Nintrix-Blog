@@ -6,6 +6,8 @@ import {
   deleteBlog,
   archiveBlog,
   changeBlogStatus,
+  getArchivedBlogs,
+  restoreBlog,
 } from "../services/blog.service.js";
 
 import {
@@ -175,6 +177,47 @@ export const archive = async (req, res) => {
     return res.status(400).json({
       success: false,
       message: error.message
+    });
+  }
+};
+
+
+export const getArchived = async (req, res) => {
+  try {
+    const blogs = await getArchivedBlogs(req.user.id);
+
+    return res.status(200).json({
+      success: true,
+      blogs,
+    });
+  } catch (error) {
+    console.error("Get archived blogs error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const restore = async (req, res) => {
+  try {
+    const blog = await restoreBlog({
+      blogId: req.params.blogId,
+      userId: req.user.id,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Blog restored successfully",
+      blog,
+    });
+  } catch (error) {
+    console.error("Restore blog error:", error);
+
+    return res.status(400).json({
+      success: false,
+      message: error.message,
     });
   }
 };

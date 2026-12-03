@@ -90,3 +90,16 @@ export const archiveBlog = async (
 
   return response.data.blog;
 };
+
+
+export const getArchivedBlogs = async () => {
+  const response = await api.get("/blogs/archived");
+  return response.data.blogs;
+};
+
+export const restoreBlog = async (blogId: string) => {
+  const response = await api.patch(
+    `/blogs/archived/${blogId}/restore`
+  );
+  return response.data;
+};
