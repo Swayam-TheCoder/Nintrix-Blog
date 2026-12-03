@@ -6,6 +6,8 @@ import {
   deleteRepository,
   getSharedRepositories,
   archiveRepository,
+  restoreRepository,
+  getArchivedRepositories,
 } from "../services/repository.service.js";
 
 import {
@@ -155,6 +157,46 @@ export const archive = async (req, res) => {
     });
   } catch (error) {
     console.error("Archive repository error:", error);
+
+    return res.status(400).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const getArchived = async (req, res) => {
+  try {
+    const repositories = await getArchivedRepositories(req.user.id);
+
+    return res.status(200).json({
+      success: true,
+      repositories,
+    });
+  } catch (error) {
+    console.error("Get archived repositories error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const restore = async (req, res) => {
+  try {
+    const repository = await restoreRepository(
+      req.params.repositoryId,
+      req.user.id
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Repository restored successfully",
+      repository,
+    });
+  } catch (error) {
+    console.error("Restore repository error:", error);
 
     return res.status(400).json({
       success: false,

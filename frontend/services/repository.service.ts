@@ -142,3 +142,16 @@ export const getSharedRepositories = async (): Promise<SharedRepository[]> => {
   return response.data.repositories;
 };
 
+
+export const getArchivedRepositories = async (): Promise<Repository[]> => {
+  const response = await api.get("/repositories/archived");
+  return response.data.repositories;
+};
+
+export const restoreRepository = async (repositoryId: string) => {
+  const response = await api.patch(
+    `/repositories/${repositoryId}/restore`
+  );
+
+  return response.data;
+};

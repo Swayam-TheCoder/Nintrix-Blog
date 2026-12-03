@@ -7,7 +7,7 @@ import {
 } from "../controllers/invitation.controller.js";
 
 import { requireAuth } from "../middleware/auth.middleware.js";
-import { requireActiveRepository, requireRepositoryMember } from "../middleware/repository.middleware.js";
+import { requireActiveRepository, requireRepositoryMember, requireRepositoryRole } from "../middleware/repository.middleware.js";
 
 const router = express.Router();
 

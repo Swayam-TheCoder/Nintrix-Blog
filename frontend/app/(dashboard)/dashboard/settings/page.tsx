@@ -21,10 +21,18 @@ import {
   ShieldCheck,
   ChevronRight,
   GitBranch,
+  RotateCcw,
+  Archive,
 } from "lucide-react";
 
 import { useAuth } from "@/components/auth/AuthProvider";
 import { supabase } from "@/lib/supabase";
+
+import {
+  getArchivedRepositories,
+  restoreRepository,
+  type Repository,
+} from "@/services/repository.service";
 
 const sections = [
   {
@@ -53,6 +61,12 @@ const sections = [
     ],
   },
   {
+    title: "Repositories",
+    items: [
+      { id: "archived", label: "Archived repositories", icon: GitBranch },
+    ],
+  },
+  {
     title: "Advanced",
     items: [
       { id: "export", label: "Export data", icon: Download },
@@ -67,6 +81,13 @@ export default function SettingsPage() {
   const [activeSection, setActiveSection] = useState("profile");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+
+  const [archivedRepositories, setArchivedRepositories] = useState<
+    Repository[]
+  >([]);
+  const [archivedLoading, setArchivedLoading] = useState(false);
+  const [archivedError, setArchivedError] = useState("");
+  const [restoringId, setRestoringId] = useState<string | null>(null);
 
   const [profile, setProfile] = useState({
     name: "",
@@ -87,6 +108,27 @@ export default function SettingsPage() {
       location: user.user_metadata?.location || "",
     });
   }, [user]);
+
+  useEffect(() => {
+    if (activeSection !== "archived" || !user) return;
+
+    const fetchArchivedRepositories = async () => {
+      setArchivedLoading(true);
+      setArchivedError("");
+
+      try {
+        const repositories = await getArchivedRepositories();
+        setArchivedRepositories(repositories);
+      } catch (error) {
+        console.error("Failed to fetch archived repositories:", error);
+        setArchivedError("Failed to load archived repositories.");
+      } finally {
+        setArchivedLoading(false);
+      }
+    };
+
+    fetchArchivedRepositories();
+  }, [activeSection, user]);
 
   const handleProfileSave = async () => {
     setSaving(true);
@@ -112,6 +154,30 @@ export default function SettingsPage() {
       );
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleRestore = async (repositoryId: string) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to restore this repository?",
+    );
+
+    if (!confirmed) return;
+
+    setRestoringId(repositoryId);
+    setArchivedError("");
+
+    try {
+      await restoreRepository(repositoryId);
+
+      setArchivedRepositories((previous) =>
+        previous.filter((repo) => repo.id !== repositoryId),
+      );
+    } catch (error) {
+      console.error("Failed to restore repository:", error);
+      setArchivedError("Failed to restore repository. Please try again.");
+    } finally {
+      setRestoringId(null);
     }
   };
 
@@ -578,6 +644,95 @@ export default function SettingsPage() {
                   description="Choose the default status for new blogs."
                   badge="Coming soon"
                 />
+              </SettingsCard>
+            )}
+
+            {/* Archived repositories */}
+            {activeSection === "archived" && (
+              <SettingsCard title="Archived repositories">
+                <p className="text-sm leading-6 text-zinc-500">
+                  Repositories you've archived are stored here. You can restore
+                  them whenever you want.
+                </p>
+
+                {archivedLoading ? (
+                  <div className="flex items-center justify-center gap-2 py-12 text-sm text-zinc-500">
+                    <Loader2 size={18} className="animate-spin" />
+                    Loading archived repositories...
+                  </div>
+                ) : archivedError ? (
+                  <div className="rounded-lg border border-red-500/20 bg-red-500/[0.05] p-4 text-sm text-red-400">
+                    {archivedError}
+                  </div>
+                ) : archivedRepositories.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-white/[0.04]">
+                      <Archive size={25} className="text-zinc-500" />
+                    </div>
+
+                    <h4 className="font-semibold">No archived repositories</h4>
+
+                    <p className="mt-2 max-w-sm text-sm text-zinc-500">
+                      Repositories you archive will appear here.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {archivedRepositories.map((repository) => (
+                      <div
+                        key={repository.id}
+                        className="rounded-xl border border-white/[0.08] bg-[#101116] p-4"
+                      >
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <GitBranch
+                                size={17}
+                                className="text-violet-400"
+                              />
+
+                              <h4 className="font-semibold">
+                                {repository.name}
+                              </h4>
+
+                              <span className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10px] text-amber-400">
+                                Archived
+                              </span>
+                            </div>
+
+                            <p className="mt-2 text-sm text-zinc-500">
+                              {repository.description || "No description"}
+                            </p>
+
+                            <div className="mt-3 flex flex-wrap gap-3 text-xs text-zinc-600">
+                              <span>{repository.visibility}</span>
+                              <span>
+                                Archived on{" "}
+                                {new Date(repository.archived_at).toLocaleDateString()}
+                              </span>
+                            </div>
+                          </div>
+
+                          <button
+                            onClick={() => handleRestore(repository.id)}
+                            disabled={restoringId !== null}
+                            className="flex shrink-0 items-center justify-center gap-2 rounded-lg border border-violet-500/30 px-4 py-2.5 text-sm font-medium text-violet-300 transition hover:bg-violet-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {restoringId === repository.id ? (
+                              <Loader2 size={15} className="animate-spin" />
+                            ) : (
+                              <RotateCcw size={15} />
+                            )}
+
+                            {restoringId === repository.id
+                              ? "Restoring..."
+                              : "Restore"}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </SettingsCard>
             )}
 

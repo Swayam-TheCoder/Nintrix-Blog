@@ -61,6 +61,7 @@ export const getMyRepositories = async (
     .from("repositories")
     .select("*", { count: "exact" })
     .eq("owner_id", userId)
+    .is("archived_at", null)
     .order("created_at", {
       ascending: false,
     })
@@ -255,6 +256,57 @@ export const archiveRepository = async (repositoryId, userId) => {
     .from("repositories")
     .update({
       archived_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", repositoryId)
+    .select()
+    .single();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data;
+};
+
+export const getArchivedRepositories = async (userId) => {
+  const { data, error } = await supabaseAdmin
+    .from("repositories")
+    .select("*")
+    .eq("owner_id", userId)
+    .not("archived_at", "is", null)
+    .order("archived_at", { ascending: false });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data;
+};
+
+export const restoreRepository = async (repositoryId, userId) => {
+  const { data: repository, error: findError } = await supabaseAdmin
+    .from("repositories")
+    .select("owner_id, archived_at")
+    .eq("id", repositoryId)
+    .single();
+
+  if (findError || !repository) {
+    throw new Error("Repository not found");
+  }
+
+  if (repository.owner_id !== userId) {
+    throw new Error("Only the repository owner can restore this repository");
+  }
+
+  if (!repository.archived_at) {
+    throw new Error("Repository is not archived");
+  }
+
+  const { data, error } = await supabaseAdmin
+    .from("repositories")
+    .update({
+      archived_at: null,
       updated_at: new Date().toISOString(),
     })
     .eq("id", repositoryId)

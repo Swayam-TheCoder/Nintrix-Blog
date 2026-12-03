@@ -8,6 +8,8 @@ import {
   remove,
   getShared,
   archive,
+  getArchived,
+  restore,
 } from "../controllers/repository.controller.js";
 
 import { getMembers } from "../controllers/repository-member.controller.js";
@@ -38,6 +40,15 @@ router.get("/invitations", requireAuth, getMyInvitations);
 // Shared repositories — MUST be before /:repositoryId
 router.get("/shared", requireAuth, getShared);
 
+router.get("/archived", requireAuth, getArchived);
+
+router.patch(
+  "/:repositoryId/restore",
+  requireAuth,
+  requireRepositoryAccess,
+  requireRepositoryRole("OWNER"),
+  restore
+);
 // Dynamic repository route
 router.get("/:repositoryId", requireAuth, getOne);
 
