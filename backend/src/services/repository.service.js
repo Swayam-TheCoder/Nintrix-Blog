@@ -232,3 +232,38 @@ export const deleteRepository = async (
   }
 };
 
+export const archiveRepository = async (repositoryId, userId) => {
+  const { data: repository, error: findError } = await supabaseAdmin
+    .from("repositories")
+    .select("owner_id, archived_at")
+    .eq("id", repositoryId)
+    .single();
+
+  if (findError || !repository) {
+    throw new Error("Repository not found");
+  }
+
+  if (repository.owner_id !== userId) {
+    throw new Error("Only the repository owner can archive this repository");
+  }
+
+  if (repository.archived_at) {
+    throw new Error("Repository is already archived");
+  }
+
+  const { data, error } = await supabaseAdmin
+    .from("repositories")
+    .update({
+      archived_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", repositoryId)
+    .select()
+    .single();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data;
+};

@@ -7,6 +7,7 @@ import {
   update,
   remove,
   getShared,
+  archive,
 } from "../controllers/repository.controller.js";
 
 import { getMembers } from "../controllers/repository-member.controller.js";
@@ -21,6 +22,7 @@ import {
   requireRepositoryMember,
   requireRepositoryAccess,
   requireRepositoryRole,
+  requireActiveRepository,
 } from "../middleware/repository.middleware.js";
 
 import { requireAuth } from "../middleware/auth.middleware.js";
@@ -44,7 +46,16 @@ router.patch(
   requireAuth,
   requireRepositoryAccess,
   requireRepositoryRole("OWNER"),
+  requireActiveRepository,
   update
+);
+
+router.patch(
+  "/:repositoryId/archive",
+  requireAuth,
+  requireRepositoryAccess,
+  requireRepositoryRole("OWNER"),
+  archive
 );
 
 router.delete(

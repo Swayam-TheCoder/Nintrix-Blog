@@ -13,6 +13,7 @@ import {
 import { requireAuth } from "../middleware/auth.middleware.js";
 
 import {
+  requireActiveRepository,
   requireRepositoryAccess,
   requireRepositoryMember,
   requireRepositoryRole
@@ -25,6 +26,7 @@ router.post(
   requireAuth,
   requireRepositoryMember,
   requireRepositoryRole("OWNER", "EDITOR"),
+  requireActiveRepository,
   create
 );
 
@@ -49,6 +51,7 @@ router.patch(
   requireAuth,
   requireRepositoryMember,
   requireRepositoryRole("OWNER", "EDITOR"),
+  requireActiveRepository,
   update
 );
 
@@ -57,6 +60,7 @@ router.delete(
   requireAuth,
   requireRepositoryMember,
   requireRepositoryRole("OWNER"),
+  requireActiveRepository,
   remove
 );
 
@@ -65,6 +69,7 @@ router.patch(
   requireAuth,
   requireRepositoryMember,
   requireRepositoryRole("OWNER", "EDITOR"),
+  requireActiveRepository,
   changeStatus
 );
 
@@ -73,6 +78,7 @@ router.patch(
   requireAuth,
   requireRepositoryMember,
   requireRepositoryRole("OWNER"),
+  requireActiveRepository,
   archive
 );
 

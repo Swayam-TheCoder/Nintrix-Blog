@@ -5,6 +5,7 @@ import {
   updateRepository,
   deleteRepository,
   getSharedRepositories,
+  archiveRepository,
 } from "../services/repository.service.js";
 
 import {
@@ -134,6 +135,28 @@ export const getShared = async (req, res) => {
     console.error("Get shared repositories error:", error);
 
     return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+export const archive = async (req, res) => {
+  try {
+    const repository = await archiveRepository(
+      req.params.repositoryId,
+      req.user.id
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Repository archived successfully",
+      repository,
+    });
+  } catch (error) {
+    console.error("Archive repository error:", error);
+
+    return res.status(400).json({
       success: false,
       message: error.message,
     });
