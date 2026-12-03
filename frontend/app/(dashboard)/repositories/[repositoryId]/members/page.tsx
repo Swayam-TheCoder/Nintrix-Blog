@@ -1,8 +1,7 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
 import {
   getRepositoryMembers,
@@ -28,13 +27,25 @@ import {
   X,
   CheckCircle2,
   AlertCircle,
-  UsersRound,
+  ArrowLeft,
+  ChevronDown,
+  Check,
 } from "lucide-react";
+
+// Shared faint outline styles
+const line = "border-black/10 dark:border-white/10";
+const divideLine = "divide-black/10 dark:divide-white/10";
+const card = `rounded-xl border ${line} bg-black/[0.02] dark:bg-white/[0.03]`;
+const field = `rounded-lg border ${line} bg-transparent text-sm outline-none transition focus:border-black/30 dark:focus:border-white/30`;
 
 export default function RepositoryMembersPage() {
   const params = useParams();
+  const router = useRouter();
   const repositoryId = params.repositoryId as string;
   const { user, loading: authLoading } = useAuth();
+
+  const [roleOpen, setRoleOpen] = useState(false);
+  const [openMemberMenu, setOpenMemberMenu] = useState<string | null>(null);
 
   const [isOwner, setIsOwner] = useState(false);
   const [members, setMembers] = useState<RepositoryMember[]>([]);
@@ -161,9 +172,7 @@ export default function RepositoryMembersPage() {
 
   const handleRemoveMember = async (member: RepositoryMember) => {
     const name =
-      member.profile?.display_name ||
-      member.profile?.username ||
-      "this member";
+      member.profile?.display_name || member.profile?.username || "this member";
 
     if (
       !window.confirm(
@@ -179,9 +188,7 @@ export default function RepositoryMembersPage() {
 
       await removeRepositoryMember(repositoryId, member.id);
 
-      setMembers((current) =>
-        current.filter((item) => item.id !== member.id),
-      );
+      setMembers((current) => current.filter((item) => item.id !== member.id));
 
       setActionMessage(`${name} was removed from the repository.`);
     } catch (err: any) {
@@ -194,8 +201,12 @@ export default function RepositoryMembersPage() {
   };
 
   const ownerCount = members.filter((member) => member.role === "OWNER").length;
-  const editorCount = members.filter((member) => member.role === "EDITOR").length;
-  const viewerCount = members.filter((member) => member.role === "VIEWER").length;
+  const editorCount = members.filter(
+    (member) => member.role === "EDITOR",
+  ).length;
+  const viewerCount = members.filter(
+    (member) => member.role === "VIEWER",
+  ).length;
 
   if (loading) {
     return (
@@ -214,17 +225,20 @@ export default function RepositoryMembersPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-7 pb-12">
+    <div className="mx-auto max-w-5xl space-y-6 px-4 pb-12 pt-6 sm:px-6">
+      {/* Back button */}
+      <button
+        type="button"
+        onClick={() => router.back()}
+        className="inline-flex items-center gap-2 rounded-lg border border-black/10 px-3 py-2 text-sm font-medium text-muted-foreground transition hover:bg-black/5 hover:text-foreground dark:border-white/10 dark:hover:bg-white/5"
+      >
+        <ArrowLeft size={16} />
+        Back
+      </button>
+
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
-            <UsersRound size={16} />
-            Repository
-            <span>/</span>
-            Members
-          </div>
-
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             Members
           </h1>
@@ -234,10 +248,8 @@ export default function RepositoryMembersPage() {
           </p>
         </div>
 
-        <div className="flex w-fit items-center gap-3 rounded-xl border bg-card px-4 py-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Users size={20} />
-          </div>
+        <div className={`flex w-fit items-center gap-3 px-4 py-3 ${card}`}>
+          <Users size={20} className="text-muted-foreground" />
           <div>
             <p className="text-xl font-bold leading-none">{members.length}</p>
             <p className="mt-1 text-xs text-muted-foreground">Total members</p>
@@ -247,57 +259,49 @@ export default function RepositoryMembersPage() {
 
       {/* Member statistics */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="flex items-center gap-3 rounded-xl border bg-card p-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-500/10 text-amber-500">
-            <Crown size={19} />
-          </div>
+        <div className={`flex items-center gap-3 p-4 ${card}`}>
+          <Crown size={20} className="text-amber-500" />
           <div>
-            <p className="text-xl font-bold">{ownerCount}</p>
-            <p className="text-xs text-muted-foreground">Owners</p>
+            <p className="text-xl font-bold leading-none">{ownerCount}</p>
+            <p className="mt-1 text-xs text-muted-foreground">Owners</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 rounded-xl border bg-card p-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-500/10 text-blue-500">
-            <ShieldCheck size={19} />
-          </div>
+        <div className={`flex items-center gap-3 p-4 ${card}`}>
+          <ShieldCheck size={20} className="text-blue-500" />
           <div>
-            <p className="text-xl font-bold">{editorCount}</p>
-            <p className="text-xs text-muted-foreground">Editors</p>
+            <p className="text-xl font-bold leading-none">{editorCount}</p>
+            <p className="mt-1 text-xs text-muted-foreground">Editors</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 rounded-xl border bg-card p-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500">
-            <Eye size={19} />
-          </div>
+        <div className={`flex items-center gap-3 p-4 ${card}`}>
+          <Eye size={20} className="text-emerald-500" />
           <div>
-            <p className="text-xl font-bold">{viewerCount}</p>
-            <p className="text-xs text-muted-foreground">Viewers</p>
+            <p className="text-xl font-bold leading-none">{viewerCount}</p>
+            <p className="mt-1 text-xs text-muted-foreground">Viewers</p>
           </div>
         </div>
       </div>
 
       {/* Invite member */}
       {isOwner && (
-        <section className="overflow-hidden rounded-2xl border bg-card">
-          <div className="border-b p-5 sm:p-6">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <UserPlus size={20} />
-              </div>
-              <div>
-                <h2 className="font-semibold">Invite people</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Add collaborators to work on this repository together.
-                </p>
-              </div>
+        <section className={card}>
+          <div className={`flex items-center gap-3 border-b p-5 ${line}`}>
+            <UserPlus size={20} className="text-muted-foreground" />
+            <div>
+              <h2 className="font-semibold">Invite people</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Add collaborators to work on this repository together.
+              </p>
             </div>
           </div>
 
-          <div className="space-y-4 p-5 sm:p-6">
+          <div className="space-y-4 p-5">
             <div className="relative">
-              <div className="flex items-center gap-3 rounded-xl border bg-background px-4 transition focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/10">
+              <div
+                className={`flex h-11 items-center gap-3 px-3 ${field} focus-within:border-black/30 dark:focus-within:border-white/30`}
+              >
                 <Search size={18} className="shrink-0 text-muted-foreground" />
                 <input
                   value={query}
@@ -307,7 +311,7 @@ export default function RepositoryMembersPage() {
                     setInviteMessage("");
                   }}
                   placeholder="Search by username..."
-                  className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                  className="h-full w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
                   disabled={sending}
                 />
                 {searching && (
@@ -332,7 +336,9 @@ export default function RepositoryMembersPage() {
               </div>
 
               {searchResults.length > 0 && !selectedUser && (
-                <div className="absolute z-20 mt-2 max-h-64 w-full overflow-y-auto rounded-xl border bg-card shadow-xl">
+                <div
+                  className={`absolute z-20 mt-2 max-h-64 w-full overflow-y-auto rounded-lg border bg-card shadow-lg ${line}`}
+                >
                   {searchResults.map((result) => (
                     <button
                       key={result.id}
@@ -342,7 +348,7 @@ export default function RepositoryMembersPage() {
                         setQuery(result.username);
                         setSearchResults([]);
                       }}
-                      className="flex w-full items-center gap-3 border-b p-3 text-left last:border-0 hover:bg-muted/60"
+                      className={`flex w-full items-center gap-3 border-b p-3 text-left last:border-0 hover:bg-muted/60 ${line}`}
                     >
                       {result.avatar_url ? (
                         <img
@@ -383,7 +389,9 @@ export default function RepositoryMembersPage() {
             </div>
 
             {selectedUser && (
-              <div className="flex flex-col gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3 sm:flex-row sm:items-center sm:justify-between">
+              <div
+                className={`flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between ${line}`}
+              >
                 <div className="flex min-w-0 items-center gap-3">
                   {selectedUser.avatar_url ? (
                     <img
@@ -417,38 +425,101 @@ export default function RepositoryMembersPage() {
               </div>
             )}
 
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <div className="flex-1">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div className="relative flex-1">
                 <label className="mb-2 block text-xs font-medium text-muted-foreground">
                   Assign role
                 </label>
-                <select
-                  value={role}
-                  onChange={(e) =>
-                    setRole(e.target.value as "EDITOR" | "VIEWER")
-                  }
-                  className="h-11 w-full rounded-xl border bg-background px-3 text-sm outline-none focus:border-primary"
-                >
-                  <option value="EDITOR">Editor — Can create and edit blogs</option>
-                  <option value="VIEWER">Viewer — Can only view content</option>
-                </select>
-              </div>
 
-              <div className="flex items-end">
                 <button
                   type="button"
-                  onClick={handleInvite}
-                  disabled={!selectedUser || sending}
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
+                  onClick={() => setRoleOpen((o) => !o)}
+                  className={`flex h-11 w-full items-center justify-between rounded-lg border px-3 text-sm font-medium shadow-sm transition ${
+                    roleOpen
+                      ? "border-purple-500 bg-purple-50 dark:bg-purple-950"
+                      : "border-black/10 bg-white hover:border-purple-400 dark:border-white/10 dark:bg-[#1c1930] dark:hover:border-purple-500"
+                  }`}
                 >
-                  {sending ? (
-                    <Loader2 size={17} className="animate-spin" />
-                  ) : (
-                    <UserPlus size={17} />
-                  )}
-                  Send invitation
+                  <span className="text-foreground">
+                    {role === "EDITOR"
+                      ? "Editor — Can create and edit blogs"
+                      : "Viewer — Can only view content"}
+                  </span>
+
+                  <ChevronDown
+                    size={16}
+                    className={`text-purple-600 transition-transform dark:text-purple-400 ${
+                      roleOpen ? "rotate-180" : ""
+                    }`}
+                  />
                 </button>
+
+                {roleOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-20"
+                      onClick={() => setRoleOpen(false)}
+                    />
+
+                    <div className="absolute z-30 mt-2 w-full overflow-hidden rounded-xl border border-purple-300 bg-white p-1.5 shadow-xl shadow-purple-500/10 dark:border-purple-500/40 dark:bg-[#211b38]">
+                      {[
+                        {
+                          value: "EDITOR",
+                          label: "Editor",
+                          desc: "Can create and edit blogs",
+                        },
+                        {
+                          value: "VIEWER",
+                          label: "Viewer",
+                          desc: "Can only view content",
+                        },
+                      ].map((opt) => (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => {
+                            setRole(opt.value as "EDITOR" | "VIEWER");
+                            setRoleOpen(false);
+                          }}
+                          className={`flex w-full items-center justify-between rounded-lg px-3 py-3 text-left transition ${
+                            role === opt.value
+                              ? "bg-purple-100 text-purple-900 dark:bg-purple-500/20 dark:text-purple-200"
+                              : "text-foreground hover:bg-purple-50 dark:hover:bg-purple-500/10"
+                          }`}
+                        >
+                          <div>
+                            <p className="text-sm font-semibold">{opt.label}</p>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              {opt.desc}
+                            </p>
+                          </div>
+
+                          {role === opt.value && (
+                            <Check
+                              size={16}
+                              className="text-purple-600 dark:text-purple-400"
+                            />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
+
+              <button
+                type="button"
+                onClick={handleInvite}
+                disabled={!selectedUser || sending}
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
+              >
+                {sending ? (
+                  <Loader2 size={17} className="animate-spin" />
+                ) : (
+                  <UserPlus size={17} />
+                )}
+                Send invitation
+              </button>
             </div>
 
             {inviteMessage && (
@@ -466,21 +537,27 @@ export default function RepositoryMembersPage() {
       )}
 
       {/* Members list */}
-      <section className="overflow-hidden rounded-2xl border bg-card">
-        <div className="flex flex-col gap-2 border-b p-5 sm:flex-row sm:items-center sm:justify-between">
+      <section className={card}>
+        <div
+          className={`flex flex-col gap-2 border-b p-5 sm:flex-row sm:items-center sm:justify-between ${line}`}
+        >
           <div>
             <h2 className="font-semibold">People with access</h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              {members.length} {members.length === 1 ? "person has" : "people have"} access to this repository.
+              {members.length}{" "}
+              {members.length === 1 ? "person has" : "people have"} access to
+              this repository.
             </p>
           </div>
-          <span className="w-fit rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
+          <span className="w-fit text-xs font-medium text-muted-foreground">
             {members.length} members
           </span>
         </div>
 
         {actionMessage && (
-          <div className="flex items-center gap-2 border-b bg-muted/30 px-5 py-3 text-sm text-muted-foreground">
+          <div
+            className={`flex items-center gap-2 border-b px-5 py-3 text-sm text-muted-foreground ${line}`}
+          >
             {actionMessage.includes("successfully") ||
             actionMessage.includes("removed") ? (
               <CheckCircle2 size={16} className="text-emerald-500" />
@@ -493,16 +570,14 @@ export default function RepositoryMembersPage() {
 
         {members.length === 0 ? (
           <div className="px-5 py-14 text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-muted">
-              <Users size={25} className="text-muted-foreground" />
-            </div>
+            <Users size={28} className="mx-auto mb-3 text-muted-foreground" />
             <h3 className="font-semibold">No members found</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               Repository members will appear here.
             </p>
           </div>
         ) : (
-          <div className="divide-y">
+          <div className={`divide-y ${divideLine}`}>
             {members.map((member) => {
               const busy = processingMemberId === member.id;
               const displayName =
@@ -513,17 +588,17 @@ export default function RepositoryMembersPage() {
               return (
                 <div
                   key={member.id}
-                  className="flex flex-col gap-4 px-5 py-4 transition hover:bg-muted/20 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     {member.profile?.avatar_url ? (
                       <img
                         src={member.profile.avatar_url}
                         alt=""
-                        className="h-11 w-11 shrink-0 rounded-full border object-cover"
+                        className="h-11 w-11 shrink-0 rounded-full object-cover"
                       />
                     ) : (
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-muted">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black/5 dark:bg-white/10">
                         <UserCircle
                           size={25}
                           className="text-muted-foreground"
@@ -550,7 +625,7 @@ export default function RepositoryMembersPage() {
 
                   <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                     {member.role === "OWNER" ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400">
                         <Crown size={13} />
                         Owner
                       </span>
@@ -568,21 +643,74 @@ export default function RepositoryMembersPage() {
 
                         {isOwner && (
                           <>
-                            <select
-                              value={member.role}
-                              disabled={busy}
-                              onChange={(e) =>
-                                handleRoleChange(
-                                  member,
-                                  e.target.value as "EDITOR" | "VIEWER",
-                                )
-                              }
-                              className="h-9 rounded-lg border bg-background px-2 text-xs outline-none focus:border-primary disabled:opacity-50"
-                              aria-label={`Change role for ${displayName}`}
-                            >
-                              <option value="EDITOR">Editor</option>
-                              <option value="VIEWER">Viewer</option>
-                            </select>
+                            <div className="relative">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  setOpenMemberMenu(
+                                    openMemberMenu === member.id
+                                      ? null
+                                      : member.id,
+                                  )
+                                }
+                                aria-label={`Change role for ${displayName}`}
+                                className={`flex h-9 min-w-[96px] items-center justify-between gap-2 rounded-lg border px-3 text-xs font-medium shadow-sm transition disabled:opacity-50 ${
+                                  openMemberMenu === member.id
+                                    ? "border-purple-500 bg-purple-50 dark:bg-purple-950"
+                                    : "border-black/10 bg-white hover:border-purple-400 dark:border-white/10 dark:bg-[#1c1930] dark:hover:border-purple-500"
+                                }`}
+                              >
+                                {member.role === "EDITOR" ? "Editor" : "Viewer"}
+
+                                <ChevronDown
+                                  size={14}
+                                  className={`text-purple-600 transition-transform dark:text-purple-400 ${
+                                    openMemberMenu === member.id
+                                      ? "rotate-180"
+                                      : ""
+                                  }`}
+                                />
+                              </button>
+
+                              {openMemberMenu === member.id && (
+                                <>
+                                  <div
+                                    className="fixed inset-0 z-20"
+                                    onClick={() => setOpenMemberMenu(null)}
+                                  />
+
+                                  <div className="absolute right-0 z-30 mt-2 min-w-[150px] rounded-xl border border-purple-300 bg-white p-1.5 shadow-xl shadow-purple-500/10 dark:border-purple-500/40 dark:bg-[#211b38]">
+                                    {(["EDITOR", "VIEWER"] as const).map(
+                                      (r) => (
+                                        <button
+                                          key={r}
+                                          type="button"
+                                          onClick={() => {
+                                            setOpenMemberMenu(null);
+                                            handleRoleChange(member, r);
+                                          }}
+                                          className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-xs transition ${
+                                            member.role === r
+                                              ? "bg-purple-100 text-purple-900 dark:bg-purple-500/20 dark:text-purple-200"
+                                              : "text-foreground hover:bg-purple-50 dark:hover:bg-purple-500/10"
+                                          }`}
+                                        >
+                                          {r === "EDITOR" ? "Editor" : "Viewer"}
+
+                                          {member.role === r && (
+                                            <Check
+                                              size={14}
+                                              className="text-purple-600 dark:text-purple-400"
+                                            />
+                                          )}
+                                        </button>
+                                      ),
+                                    )}
+                                  </div>
+                                </>
+                              )}
+                            </div>
 
                             <button
                               type="button"
@@ -590,7 +718,7 @@ export default function RepositoryMembersPage() {
                               onClick={() => handleRemoveMember(member)}
                               title="Remove member"
                               aria-label={`Remove ${displayName}`}
-                              className="flex h-9 w-9 items-center justify-center rounded-lg border text-muted-foreground transition hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-500 disabled:opacity-40"
+                              className={`flex h-9 w-9 items-center justify-center rounded-lg border text-muted-foreground transition hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-500 disabled:opacity-40 ${line}`}
                             >
                               {busy ? (
                                 <Loader2 size={16} className="animate-spin" />

@@ -11,6 +11,7 @@ export interface Repository {
   visibility: RepositoryVisibility;
   created_at: string;
   updated_at: string;
+  archived_at: string | null;
 }
 
 export interface CreateRepositoryData {
@@ -61,6 +62,14 @@ export const updateRepository = async (
   data: Partial<CreateRepositoryData>,
 ) => {
   const response = await api.patch(`/repositories/${repositoryId}`, data);
+
+  return response.data;
+};
+
+export const archiveRepository = async (repositoryId: string) => {
+  const response = await api.patch(
+    `/repositories/${repositoryId}/archive`
+  );
 
   return response.data;
 };
