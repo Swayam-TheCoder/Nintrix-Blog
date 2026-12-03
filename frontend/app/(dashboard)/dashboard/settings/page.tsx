@@ -66,7 +66,7 @@ const sections = [
     title: "Archived",
     items: [
       { id: "archived", label: "Archived repositories", icon: GitBranch },
-      { id: "archived-blogs", label: "Archived Blogs", icon: Archive }
+      { id: "archived-blogs", label: "Archived Blogs", icon: Archive },
     ],
   },
   {
@@ -590,7 +590,9 @@ export default function SettingsPage() {
                             <span>{blog.repository_name}</span>
                             <span>
                               Archived:{" "}
-                              {new Date(blog.updated_at).toLocaleDateString()}
+                              {blog.updated_at
+                                ? new Date(blog.updated_at).toLocaleDateString()
+                                : "Date unavailable"}
                             </span>
                           </div>
                         </div>
@@ -838,9 +840,9 @@ export default function SettingsPage() {
                               <span>{repository.visibility}</span>
                               <span>
                                 Archived on{" "}
-                                {new Date(
-                                  repository.archived_at,
-                                ).toLocaleDateString()}
+                                {repository.archived_at
+                                  ? new Date(repository.archived_at).toLocaleDateString()
+                                  : "Date unavailable"}
                               </span>
                             </div>
                           </div>
@@ -917,14 +919,21 @@ export default function SettingsPage() {
 
 function SettingsCard({
   title,
+  description,
   children,
 }: {
   title: string;
+  description?: string;
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-5 rounded-xl border border-white/[0.08] bg-white/[0.02] p-5">
-      <h3 className="text-base font-semibold">{title}</h3>
+    <div>
+      <h3>{title}</h3>
+
+      {description && (
+        <p className="text-sm text-zinc-400 mb-4">{description}</p>
+      )}
+
       {children}
     </div>
   );
